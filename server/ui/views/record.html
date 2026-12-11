@@ -1,0 +1,36 @@
+<!-- title: Recharge record -->
+<style>.nested { margin-top: 10px; } .nested h3 { margin-bottom: 4px; text-transform: capitalize; }</style>
+<div id="root"></div>
+<script>
+const isScalar = (v) => v === null || ["string", "number", "boolean"].includes(typeof v);
+function value(k, v) {
+  if (v === null || v === undefined || v === "") return h("span", { class: "faint" }, "—");
+  if (typeof v === "boolean") return v ? "yes" : "no";
+  if (/status|state|type$/.test(k) && typeof v === "string") return chip(v);
+  if (/_at$|date/.test(k) && typeof v === "string" && /^\d{4}-\d{2}-\d{2}/.test(v)) return v.length > 10 ? fmtDate(v) : fmtDay(v);
+  return h("span", { class: k === "id" || /_id$|hash|token/.test(k) ? "mono" : "" }, String(v));
+}
+function kv(obj, deep) {
+  const entries = Object.entries(obj).filter(([, v]) => isScalar(v) || (deep && v && typeof v === "object"));
+  if (!entries.length) return h("p", { class: "faint small" }, "—");
+  return h("dl", { class: "kv small" }, entries.map(([k, v]) => [
+    h("dt", null, k.replace(/_/g, " ")),
+    h("dd", null, isScalar(v) ? value(k, v) : h("span", { class: "mono small" }, JSON.stringify(v).slice(0, 160))),
+  ]));
+}
+function render(data) {
+  const entries = Object.entries(data).filter(([k]) => k !== "_store");
+  const wrapperKey = entries.length === 1 && entries[0][1] && typeof entries[0][1] === "object" && !Array.isArray(entries[0][1]) ? entries[0][0] : undefined;
+  const rec = wrapperKey ? data[wrapperKey] : Object.fromEntries(entries);
+  const title = rec.title || rec.product_title || rec.name || rec.code || rec.email || (wrapperKey ? `${wrapperKey.replace(/_/g, " ")} ${rec.id ?? ""}` : "Result");
+  const nested = Object.entries(rec).filter(([, v]) => v && typeof v === "object" && !Array.isArray(v));
+  const arrays = Object.entries(rec).filter(([, v]) => Array.isArray(v) && v.length);
+  mount(
+    head(data._store, String(title).charAt(0).toUpperCase() + String(title).slice(1), wrapperKey && rec.id ? `${wrapperKey.replace(/_/g, " ")} · ID ${rec.id}` : ""),
+    h("div", { class: "card" }, kv(rec)),
+    nested.map(([k, v]) => h("div", { class: "card nested" }, h("h3", null, k.replace(/_/g, " ")), kv(v, true))),
+    arrays.map(([k, v]) => h("div", { class: "card nested" }, h("h3", null, `${k.replace(/_/g, " ")} (${v.length})`),
+      v.every(isScalar) ? h("div", { class: "tags" }, v.map((x) => h("span", { class: "tag" }, String(x)))) : h("pre", { class: "mono small", style: { whiteSpace: "pre-wrap", margin: 0, maxHeight: "220px", overflow: "auto" } }, JSON.stringify(v, null, 1).slice(0, 4000)))),
+  );
+}
+</script>

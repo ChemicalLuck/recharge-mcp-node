@@ -1,9 +1,10 @@
 {
   "manifest_version": "0.2",
   "name": "recharge-mcp-node",
-  "display_name": "Recharge",
-  "version": "1.0.0",
-  "description": "MCP Server for Recharge API",
+  "display_name": "Recharge (multi-store)",
+  "version": "1.1.3",
+  "description": "Lets Claude manage Recharge subscriptions, charges, customers and more, across as many stores as you have.",
+  "long_description": "If your team's stores were included when this extension was built, there is nothing to set up: just install it. Otherwise give each store a short name (like UK) and paste its Recharge API token below. Up to four stores; only fill in the ones you have and leave the rest blank.",
   "author": {
     "name": "Joe Tebbett"
   },
@@ -16,16 +17,69 @@
         "${__dirname}/server/index.js"
       ],
       "env": {
-        "RECHARGE_ACCESS_TOKEN": "${user_config.access_token}"
+        "RECHARGE_STORE_1_NAME": "${user_config.store_1_name}",
+        "RECHARGE_STORE_1_TOKEN": "${user_config.store_1_token}",
+        "RECHARGE_STORE_2_NAME": "${user_config.store_2_name}",
+        "RECHARGE_STORE_2_TOKEN": "${user_config.store_2_token}",
+        "RECHARGE_STORE_3_NAME": "${user_config.store_3_name}",
+        "RECHARGE_STORE_3_TOKEN": "${user_config.store_3_token}",
+        "RECHARGE_STORE_4_NAME": "${user_config.store_4_name}",
+        "RECHARGE_STORE_4_TOKEN": "${user_config.store_4_token}",
+        "RECHARGE_DEFAULT_STORE": "UK"
       }
     }
   },
   "user_config": {
-    "access_token": {
+    "store_1_name": {
       "type": "string",
-      "title": "Recharge API Access Token",
-      "description": "Access Token for Recharge API",
-      "required": true,
+      "title": "Store 1 – name",
+      "description": "A short name for the store, e.g. UK. Leave blank if your stores were built into this extension.",
+      "required": false
+    },
+    "store_1_token": {
+      "type": "string",
+      "title": "Store 1 – Recharge API token",
+      "description": "From the Recharge admin: Apps → API tokens.",
+      "required": false,
+      "sensitive": true
+    },
+    "store_2_name": {
+      "type": "string",
+      "title": "Store 2 – name",
+      "description": "Optional.",
+      "required": false
+    },
+    "store_2_token": {
+      "type": "string",
+      "title": "Store 2 – Recharge API token",
+      "description": "Optional.",
+      "required": false,
+      "sensitive": true
+    },
+    "store_3_name": {
+      "type": "string",
+      "title": "Store 3 – name",
+      "description": "Optional.",
+      "required": false
+    },
+    "store_3_token": {
+      "type": "string",
+      "title": "Store 3 – Recharge API token",
+      "description": "Optional.",
+      "required": false,
+      "sensitive": true
+    },
+    "store_4_name": {
+      "type": "string",
+      "title": "Store 4 – name",
+      "description": "Optional.",
+      "required": false
+    },
+    "store_4_token": {
+      "type": "string",
+      "title": "Store 4 – Recharge API token",
+      "description": "Optional.",
+      "required": false,
       "sensitive": true
     }
   },

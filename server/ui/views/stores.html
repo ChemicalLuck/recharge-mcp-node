@@ -1,0 +1,22 @@
+<!-- title: Recharge stores -->
+<style>
+.stores { display: grid; gap: 10px; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); }
+.alias { font-family: var(--t-mono); font-size: 13px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; }
+</style>
+<div id="root"></div>
+<script>
+function render(data) {
+  const stores = data.stores || [];
+  mount(
+    head(null, "Connected Recharge stores", `${stores.length} store${stores.length === 1 ? "" : "s"}${data.default ? ` · default: ${data.default}` : " · no default set"}`),
+    stores.length
+      ? h("div", { class: "stores" }, stores.map((s) => h("div", { class: "card stack" },
+          h("div", { class: "row between" }, h("span", { class: "alias" }, s.alias), s.isDefault ? chip("default", "info") : null),
+          s.name && s.name.toLowerCase() !== s.alias ? h("div", { class: "small" }, s.name) : null,
+          s.domain ? h("div", { class: "muted small mono" }, s.domain) : null,
+          h("div", { class: "row" }, s.isDefault ? null : askBtn("Switch to this store", `Switch to the ${s.alias} Recharge store for the rest of this conversation.`)))))
+      : empty("No stores configured."),
+    data.hint ? h("p", { class: "muted small", style: { marginTop: "10px" } }, data.hint) : null,
+  );
+}
+</script>

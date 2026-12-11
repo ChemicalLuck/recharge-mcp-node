@@ -1,0 +1,30 @@
+<!-- title: Recharge customers -->
+<div id="root"></div>
+<script>
+function render(data) {
+  const { items } = firstList(data, ["customers"]);
+  const ext = (x) => (x && typeof x === "object" ? x.ecommerce : x);
+  const rows = items.map((c) => {
+    const active = c.subscriptions_active_count ?? c.number_active_subscriptions;
+    const total = c.subscriptions_total_count ?? c.number_subscriptions;
+    const payment = c.has_payment_method_in_dunning || c.has_card_error_in_dunning ? chip("dunning", "danger") : c.has_valid_payment_method === false ? chip("no payment method", "warning") : c.has_valid_payment_method ? chip("valid", "success") : null;
+    return h("tr", { class: app ? "click" : "", onclick: app ? () => ask(`Show me Recharge customer ${c.id} in the ${data._store ? data._store.alias : ""} store.`) : null },
+      h("td", null, h("div", null, h("b", null, [c.first_name, c.last_name].filter(Boolean).join(" ") || "—")), h("div", { class: "muted small" }, c.email || "—")),
+      h("td", { class: "num" }, active !== undefined ? h("span", null, num(active), total !== undefined ? h("span", { class: "faint" }, ` / ${num(total)}`) : null) : "—"),
+      h("td", null, payment),
+      h("td", { class: "small" }, c.created_at ? fmtDay(c.created_at) : "—"),
+      h("td", { class: "mono small" }, c.id),
+      h("td", { class: "mono small" }, ext(c.external_customer_id) || c.shopify_customer_id || ""));
+  });
+  mount(
+    head(data._store, "Customers", `${items.length}${data.next_cursor || data.next_page || data.next_page_info ? "+" : ""} customer${items.length === 1 ? "" : "s"}${lastArgs.query && Object.keys(lastArgs.query).length ? ` · ${Object.entries(lastArgs.query).map(([k, v]) => `${k}=${v}`).join(", ")}` : ""}`,
+      linkBtn("Recharge admin", rechargeAdmin("customers", data._store))),
+    items.length
+      ? h("div", { class: "tablewrap" }, h("table", null,
+          h("thead", null, h("tr", null, h("th", null, "Customer"), h("th", { class: "num" }, "Active / total subs"), h("th", null, "Payment"), h("th", null, "Since"), h("th", null, "Recharge ID"), h("th", null, "Shopify ID"))),
+          h("tbody", null, rows)))
+      : empty("No customers matched."),
+    loadMoreButton("v2_customer_list", data, (more) => { const m = firstList(more, ["customers"]); data.customers = items.concat(m.items); data.next_cursor = more.next_cursor; data.next_page = more.next_page; data.next_page_info = more.next_page_info; render(data); }),
+  );
+}
+</script>

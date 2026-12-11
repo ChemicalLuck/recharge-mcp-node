@@ -1,17 +1,22 @@
 {
   "name": "recharge-mcp-node",
-  "version": "1.0.0",
-  "description": "",
+  "version": "1.1.3",
+  "description": "Multi-store MCP server for the Recharge subscriptions API",
   "license": "MIT",
   "author": "Joe Tebbett",
   "type": "module",
   "main": "server/index.js",
   "scripts": {
-    "build": "mcpb pack"
+    "start": "node server/index.js",
+    "test": "node scripts/views-check.js && node scripts/bulk-check.js && node scripts/smoke.js",
+    "build": "node scripts/bump.js && mcpb pack . recharge-mcp-node.mcpb",
+    "bump": "node scripts/bump.js",
+    "build:same-version": "mcpb pack . recharge-mcp-node.mcpb"
   },
   "dependencies": {
     "@cfworker/json-schema": "^4.1.1",
     "@chemicalluck/recharge-api-node": "^1.0.3",
-    "@modelcontextprotocol/server": "^2.0.0-alpha.2"
+    "@modelcontextprotocol/server": "^2.0.0",
+    "@modelcontextprotocol/ext-apps": "^2.0.0"
   }
 }

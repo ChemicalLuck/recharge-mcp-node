@@ -1,0 +1,33 @@
+<!-- title: Recharge subscriptions -->
+<div id="root"></div>
+<script>
+const amount = (v, cur) => (v === undefined || v === null || v === "" ? "—" : cur ? money(v, cur) : num(Number(v).toFixed(2)));
+function every(s) {
+  const f = s.order_interval_frequency, u = s.order_interval_unit;
+  if (!f || !u) return "—";
+  return `every ${f} ${u}${Number(f) === 1 ? "" : "s"}`;
+}
+function render(data) {
+  const { items } = firstList(data, ["subscriptions"]);
+  const rows = items.map((s) => h("tr", { class: app ? "click" : "", onclick: app ? () => ask(`Show me Recharge subscription ${s.id} in the ${data._store ? data._store.alias : ""} store.`) : null },
+    h("td", { class: "mono" }, s.id),
+    h("td", null, h("div", null, s.product_title || "—"), s.variant_title ? h("div", { class: "muted small" }, s.variant_title) : null),
+    h("td", { class: "num" }, num(s.quantity)),
+    h("td", { class: "num" }, amount(s.price, s.presentment_currency)),
+    h("td", { class: "small" }, every(s)),
+    h("td", { class: "small" }, s.next_charge_scheduled_at ? fmtDay(s.next_charge_scheduled_at) : h("span", { class: "faint" }, "—")),
+    h("td", null, chip(s.status)),
+    h("td", { class: "mono small" }, s.customer_id ?? "—"),
+  ));
+  mount(
+    head(data._store, "Subscriptions", `${items.length}${data.next_cursor || data.next_page || data.next_page_info ? "+" : ""} subscription${items.length === 1 ? "" : "s"}${lastArgs.query && Object.keys(lastArgs.query).length ? ` · ${Object.entries(lastArgs.query).map(([k, v]) => `${k}=${v}`).join(", ")}` : ""}`,
+      linkBtn("Recharge admin", rechargeAdmin("subscriptions", data._store))),
+    items.length
+      ? h("div", { class: "tablewrap" }, h("table", null,
+          h("thead", null, h("tr", null, h("th", null, "ID"), h("th", null, "Product"), h("th", { class: "num" }, "Qty"), h("th", { class: "num" }, "Price"), h("th", null, "Frequency"), h("th", null, "Next charge"), h("th", null, "Status"), h("th", null, "Customer"))),
+          h("tbody", null, rows)))
+      : empty("No subscriptions matched."),
+    loadMoreButton(lastArgs && lastArgs.__tool ? lastArgs.__tool : "v2_subscription_list", data, (more) => { const m = firstList(more, ["subscriptions"]); data[firstList(data, ["subscriptions"]).key || "subscriptions"] = items.concat(m.items); data.next_cursor = more.next_cursor; data.next_page = more.next_page; data.next_page_info = more.next_page_info; render(data); }),
+  );
+}
+</script>

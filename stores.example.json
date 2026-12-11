@@ -1,0 +1,9 @@
+{
+  "default": "UK",
+  "stores": {
+    "UK": { "token": "PASTE_RECHARGE_API_TOKEN_HERE", "domain": "frictionfreeshaving.myshopify.com" },
+    "EU": { "token": "PASTE_RECHARGE_API_TOKEN_HERE", "domain": "eu-frictionfreeshaving.myshopify.com" },
+    "IE": { "token": "PASTE_RECHARGE_API_TOKEN_HERE", "domain": "ffs-beauty-ie.myshopify.com" },
+    "MEN": { "token": "PASTE_RECHARGE_API_TOKEN_HERE", "domain": "ffs-men.myshopify.com", "name": "LAZYFELLA" }
+  }
+}

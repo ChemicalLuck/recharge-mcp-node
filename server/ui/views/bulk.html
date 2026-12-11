@@ -1,0 +1,130 @@
+<!-- title: Recharge bulk run -->
+<div id="root"></div>
+<script>
+const TONE = { ok: "success", failed: "danger", skipped: "warning", completed: "success", processing: "warning", not_started: "info", success: "success", pending: "warning", queued: "warning", error: "danger" };
+const scalar = (v) => v === null || ["string", "number", "boolean"].includes(typeof v);
+const stat = (label, value, sub) => h("div", { class: "stat" }, h("div", { class: "label" }, label), h("div", { class: "value" }, value), sub ? h("div", { class: "sub" }, sub) : null);
+
+/** Short one-line description of a call's input or a task body: ids first, then other scalars, then nested keys. */
+function summarize(obj) {
+  if (!obj || typeof obj !== "object") return String(obj ?? "—");
+  const parts = [];
+  const push = (k, v) => parts.push(`${k}=${typeof v === "string" && v.length > 24 ? `${v.slice(0, 24)}…` : String(v)}`);
+  Object.entries(obj).forEach(([k, v]) => { if (/(^id$|_id$)/.test(k) && scalar(v)) push(k, v); });
+  Object.entries(obj).forEach(([k, v]) => { if (!/(^id$|_id$)/.test(k) && scalar(v)) push(k, v); });
+  Object.entries(obj).forEach(([k, v]) => {
+    if (v && typeof v === "object") {
+      if (Array.isArray(v)) parts.push(`${k}[${v.length}]`);
+      else Object.entries(v).forEach(([k2, v2]) => (scalar(v2) ? push(`${k}.${k2}`, v2) : parts.push(`${k}.${k2}${Array.isArray(v2) ? `[${v2.length}]` : "{…}"}`)));
+    }
+  });
+  return parts.slice(0, 6).join("  ") || "{}";
+}
+
+/** What came back for an ok item: the inner record's id and status if there is one. */
+function outcome(r) {
+  if (r.status === "failed") return h("span", { class: "small", style: { color: "var(--t-danger)" } }, r.error || "Failed");
+  if (r.status === "skipped") return h("span", { class: "faint small" }, "Not run");
+  const res = r.result;
+  if (!res || typeof res !== "object") return h("span", { class: "faint small" }, res === undefined ? "Done" : String(res));
+  const inner = unwrap(res);
+  const bits = [];
+  if (inner && inner.id !== undefined) bits.push(`id ${inner.id}`);
+  if (inner && typeof inner.status === "string") bits.push(inner.status);
+  if (inner && inner.next_charge_scheduled_at) bits.push(`next ${fmtDay(inner.next_charge_scheduled_at)}`);
+  if (inner && inner.scheduled_at) bits.push(`scheduled ${fmtDay(inner.scheduled_at)}`);
+  return h("span", { class: "small mono" }, bits.join(" · ") || "Done");
+}
+
+function renderRun(data) {
+  const results = data.results || [];
+  const ordered = [...results].sort((a, b) => (a.status === "failed" ? 0 : 1) - (b.status === "failed" ? 0 : 1) || a.index - b.index);
+  const title = data.dry_run ? "Bulk dry run" : "Bulk run";
+  mount(
+    head(data._store, title, `${data.tool} · ${num(data.total)} item${data.total === 1 ? "" : "s"}`, data.dry_run ? chip("dry run", "info") : chip(data.failed ? "with failures" : "complete", data.failed ? "danger" : "success")),
+    h("div", { class: "stats" },
+      stat("Items", num(data.total)),
+      data.dry_run ? stat("Would call", num(data.total), data.tool) : stat("Succeeded", num(data.succeeded)),
+      data.dry_run ? null : stat("Failed", num(data.failed)),
+      data.skipped && !data.dry_run ? stat("Skipped", num(data.skipped), data.halted ? "stopped after a failure" : null) : null,
+    ),
+    data.note ? banner(data.note, "warning") : null,
+    data.skipped_count ? banner(`${num(data.skipped_count)} selected subscription(s) were left alone: ${data.skipped_reason}.`, "warning") : null,
+    ordered.length
+      ? h("div", { class: "tablewrap" }, h("table", null,
+          h("thead", null, h("tr", null, h("th", null, "#"), h("th", null, "Input"), h("th", null, "Status"), h("th", null, data.dry_run ? "" : "Outcome"))),
+          h("tbody", null, ordered.slice(0, 250).map((r) => h("tr", null,
+            h("td", { class: "mono faint" }, r.index + 1),
+            h("td", { class: "mono small", title: JSON.stringify(r.input ?? {}) }, summarize(r.input)),
+            h("td", null, chip(data.dry_run ? "planned" : r.status, data.dry_run ? "info" : TONE[r.status])),
+            h("td", null, data.dry_run ? "" : outcome(r)))))))
+      : empty("Nothing to run."),
+    ordered.length > 250 ? h("p", { class: "faint small", style: { marginTop: "8px" } }, `Showing 250 of ${ordered.length}.`) : null,
+  );
+}
+
+function renderBatch(data) {
+  const b = data.batch || {};
+  const failed = data.failed_tasks || [];
+  mount(
+    head(data._store, "Async batch", `${b.batch_type || data.batch_type || "batch"} · ${data.version || ""} · batch ${data.batch_id}`, chip(b.status || (data.processed ? "processing" : "not_started"), TONE[b.status])),
+    h("div", { class: "stats" },
+      stat("Tasks", num(b.total_task_count ?? data.tasks_added ?? 0), data.tasks_added !== undefined ? `${num(data.tasks_added)} added` : null),
+      stat("Succeeded", num(b.success_task_count ?? 0)),
+      stat("Failed", num(b.fail_task_count ?? 0)),
+      stat("Submitted", data.processed || b.submitted_at ? (b.submitted_at ? fmtDate(b.submitted_at) : "Yes") : "No", b.closed_at ? `finished ${fmtDate(b.closed_at)}` : null),
+    ),
+    data.note ? banner(data.note, data.timed_out ? "warning" : "info") : null,
+    failed.length
+      ? h("div", { class: "tablewrap" }, h("table", null,
+          h("thead", null, h("tr", null, h("th", null, "Task"), h("th", null, "Body"), h("th", null, "Status"), h("th", null, "Reason"))),
+          h("tbody", null, failed.slice(0, 250).map((t) => h("tr", null,
+            h("td", { class: "mono faint" }, t.id ?? "—"),
+            h("td", { class: "mono small", title: JSON.stringify(t.body ?? {}) }, summarize(t.body)),
+            h("td", null, chip(t.status, TONE[t.status])),
+            h("td", { class: "small", style: { color: "var(--t-danger)" } }, typeof t.result === "string" ? t.result : JSON.stringify(t.result ?? {}).slice(0, 300)))))))
+      : b.status === "completed" || b.status === "failed"
+        ? banner(b.fail_task_count ? `${num(b.fail_task_count)} task(s) failed; details were not fetched.` : "Every task succeeded.", b.fail_task_count ? "warning" : "success")
+        : null,
+  );
+}
+
+const subRow = (s) => h("tr", null,
+  h("td", { class: "mono" }, s.id),
+  h("td", null, [s.product_title, s.variant_title].filter(Boolean).join(" · ") || "—", s.quantity > 1 ? h("span", { class: "faint small" }, ` ×${s.quantity}`) : null),
+  h("td", null, chip(s.status)),
+  h("td", { class: "small" }, s.next_charge_scheduled_at ? fmtDay(s.next_charge_scheduled_at) : "—"),
+  h("td", { class: "mono small" }, s.customer_id ?? "—"));
+const subTable = (rows) => h("div", { class: "tablewrap" }, h("table", null,
+  h("thead", null, h("tr", null, h("th", null, "Subscription"), h("th", null, "Product"), h("th", null, "Status"), h("th", null, "Next charge"), h("th", null, "Customer"))),
+  h("tbody", null, rows.slice(0, 250).map(subRow))));
+
+function selectionStats(data, verb) {
+  return h("div", { class: "stats" },
+    stat("Selected", num(data.total_selected)),
+    stat(verb, num(data.eligible)),
+    data.skipped_count ? stat("Skipped", num(data.skipped_count), data.skipped_reason) : null,
+    data.missing_ids && data.missing_ids.length ? stat("Not found", num(data.missing_ids.length), data.missing_ids.slice(0, 5).join(", ") + (data.missing_ids.length > 5 ? "…" : "")) : null);
+}
+
+function renderPreview(data) {
+  const verb = data.action === "delete" ? "Will delete" : "Will cancel";
+  const subs = data.subscriptions || [];
+  mount(
+    head(data._store, `Bulk ${data.action} preview`, `${num(data.eligible)} subscription${data.eligible === 1 ? "" : "s"} would be ${data.action === "delete" ? "deleted" : "cancelled"}`, chip("preview · nothing changed", "info")),
+    selectionStats(data, verb),
+    data.truncated_note ? banner(data.truncated_note, "warning") : null,
+    data.missing_note ? banner(data.missing_note, "warning") : null,
+    subs.length ? subTable(subs) : empty(`No subscriptions to ${data.action}.`),
+    subs.length > 250 ? h("p", { class: "faint small", style: { marginTop: "8px" } }, `Showing 250 of ${subs.length}.`) : null,
+    data.skipped && data.skipped.length ? h("div", { style: { marginTop: "12px" } }, h("p", { class: "muted small" }, `Skipped (${data.skipped_reason})`), subTable(data.skipped)) : null,
+  );
+}
+
+function render(data) {
+  if (data.preview) return renderPreview(data);
+  if (data.tool) return renderRun(data);
+  if (data.batch_id !== undefined) return renderBatch(data);
+  mount(head(data._store, "Bulk", "Result"), h("pre", { class: "small mono" }, JSON.stringify(data, null, 2).slice(0, 4000)));
+}
+</script>

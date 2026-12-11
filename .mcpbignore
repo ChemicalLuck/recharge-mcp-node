@@ -1,0 +1,5 @@
+# Dev-only: not needed at runtime.
+scripts/
+stores.example.json
+.git/
+.gitignore

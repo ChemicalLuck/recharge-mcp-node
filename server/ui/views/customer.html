@@ -1,0 +1,32 @@
+<!-- title: Recharge customer -->
+<style>.cols { display: grid; grid-template-columns: 1fr; gap: 12px; } @media (min-width: 560px) { .cols { grid-template-columns: 1fr 1fr; } }</style>
+<div id="root"></div>
+<script>
+function render(data) {
+  const c = unwrap(data, ["customer"]) || {};
+  const ext = (x) => (x && typeof x === "object" ? x.ecommerce : x);
+  const name = [c.first_name, c.last_name].filter(Boolean).join(" ") || c.email || `Customer ${c.id ?? ""}`;
+  const active = c.subscriptions_active_count ?? c.number_active_subscriptions;
+  const total = c.subscriptions_total_count ?? c.number_subscriptions;
+  const dunning = c.has_payment_method_in_dunning || c.has_card_error_in_dunning;
+  const store = data._store ? data._store.alias : "";
+  mount(
+    head(data._store, name, c.email && name !== c.email ? c.email : c.phone || "", h("div", { class: "row" }, c.id ? linkBtn("Recharge admin", rechargeAdmin(`customers/${c.id}`, data._store), "btn-primary") : null)),
+    dunning ? banner("Payment method is in dunning: recent charges failed and are being retried.", "danger") : c.has_valid_payment_method === false ? banner("No valid payment method on file.", "warning") : null,
+    h("div", { class: "row", style: { marginBottom: "12px" } }, c.status ? chip(c.status) : null, c.has_valid_payment_method ? chip("payment method valid", "success") : null, c.tax_exempt ? chip("tax exempt", "info") : null),
+    h("div", { class: "stats" },
+      h("div", { class: "stat" }, h("div", { class: "label" }, "Active subscriptions"), h("div", { class: "value" }, active !== undefined ? num(active) : "—"), total !== undefined ? h("div", { class: "sub" }, `${num(total)} total`) : null),
+      h("div", { class: "stat" }, h("div", { class: "label" }, "Customer since"), h("div", { class: "value", style: { fontSize: "15px" } }, c.created_at ? fmtDay(c.created_at) : "—")),
+      h("div", { class: "stat" }, h("div", { class: "label" }, "First charge"), h("div", { class: "value", style: { fontSize: "15px" } }, c.first_charge_processed_at ? fmtDay(c.first_charge_processed_at) : "—"))),
+    h("div", { class: "cols", style: { marginTop: "12px" } },
+      h("div", { class: "card" }, h("h3", null, "Contact"), h("dl", { class: "kv small", style: { marginTop: "6px" } },
+        h("dt", null, "Email"), h("dd", null, c.email || "—"), h("dt", null, "Phone"), h("dd", null, c.phone || "—"),
+        h("dt", null, "Recharge ID"), h("dd", { class: "mono" }, c.id ?? "—"), h("dt", null, "Shopify ID"), h("dd", { class: "mono" }, ext(c.external_customer_id) || c.shopify_customer_id || "—"),
+        c.hash ? [h("dt", null, "Portal hash"), h("dd", { class: "mono" }, c.hash)] : null)),
+      !app ? null : h("div", { class: "card stack" }, h("h3", null, "Look up"),
+        askBtn("Subscriptions", `List the Recharge subscriptions for customer ${c.id} in the ${store} store.`),
+        askBtn("Charges", `List the Recharge charges for customer ${c.id} in the ${store} store.`),
+        askBtn("Addresses", `List the Recharge addresses for customer ${c.id} in the ${store} store.`))),
+  );
+}
+</script>

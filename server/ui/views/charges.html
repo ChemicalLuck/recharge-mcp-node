@@ -1,0 +1,34 @@
+<!-- title: Recharge charges -->
+<div id="root"></div>
+<script>
+const amount = (v, cur) => (v === undefined || v === null || v === "" ? "—" : cur ? money(v, cur) : num(Number(v).toFixed(2)));
+function whoFor(c) {
+  if (c.customer && typeof c.customer === "object") return [c.customer.first_name, c.customer.last_name].filter(Boolean).join(" ") || c.customer.email || "—";
+  return [c.first_name, c.last_name].filter(Boolean).join(" ") || c.email || "—";
+}
+function render(data) {
+  const { key, items } = firstList(data, ["charges", "orders"]);
+  const isOrders = key === "orders";
+  const ext = (x) => (x && typeof x === "object" ? x.ecommerce : x);
+  const rows = items.map((c) => h("tr", { class: app ? "click" : "", onclick: app ? () => ask(`Show me Recharge ${isOrders ? "order" : "charge"} ${c.id} in the ${data._store ? data._store.alias : ""} store.`) : null },
+    h("td", { class: "mono" }, c.id),
+    h("td", { class: "small" }, c.processed_at ? fmtDate(c.processed_at) : c.scheduled_at ? h("span", null, fmtDay(c.scheduled_at), h("div", { class: "faint" }, "scheduled")) : "—"),
+    h("td", null, whoFor(c)),
+    h("td", { class: "num" }, num(Array.isArray(c.line_items) ? c.line_items.reduce((s, li) => s + (Number(li.quantity) || 0), 0) : undefined)),
+    h("td", { class: "num" }, h("b", null, amount(c.total_price, c.currency))),
+    h("td", null, chip(c.type || (c.has_uncommitted_changes ? "edited" : null), "info")),
+    h("td", null, chip(c.status), c.error ? h("div", { class: "small", style: { color: "var(--t-danger)" } }, String(c.error).slice(0, 60)) : null),
+    h("td", { class: "mono small" }, ext(c.external_order_number) || ext(c.external_order_id) || c.shopify_order_id || ""),
+  ));
+  mount(
+    head(data._store, isOrders ? "Orders" : "Charges", `${items.length}${data.next_cursor || data.next_page || data.next_page_info ? "+" : ""} ${isOrders ? "order" : "charge"}${items.length === 1 ? "" : "s"}${lastArgs.query && Object.keys(lastArgs.query).length ? ` · ${Object.entries(lastArgs.query).map(([k, v]) => `${k}=${v}`).join(", ")}` : ""}`,
+      linkBtn("Recharge admin", rechargeAdmin(isOrders ? "orders" : "charges", data._store))),
+    items.length
+      ? h("div", { class: "tablewrap" }, h("table", null,
+          h("thead", null, h("tr", null, h("th", null, "ID"), h("th", null, isOrders ? "Processed" : "Date"), h("th", null, "Customer"), h("th", { class: "num" }, "Items"), h("th", { class: "num" }, "Total"), h("th", null, "Type"), h("th", null, "Status"), h("th", null, "Shopify order"))),
+          h("tbody", null, rows)))
+      : empty(`No ${isOrders ? "orders" : "charges"} matched.`),
+    loadMoreButton(isOrders ? "v2_order_list" : "v2_charge_list", data, (more) => { const m = firstList(more, ["charges", "orders"]); data[key || m.key] = items.concat(m.items); data.next_cursor = more.next_cursor; data.next_page = more.next_page; data.next_page_info = more.next_page_info; render(data); }),
+  );
+}
+</script>

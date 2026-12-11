@@ -1,0 +1,37 @@
+<!-- title: Recharge subscription -->
+<style>.cols { display: grid; grid-template-columns: 1fr; gap: 12px; } @media (min-width: 560px) { .cols { grid-template-columns: 1fr 1fr; } }</style>
+<div id="root"></div>
+<script>
+const amount = (v, cur) => (v === undefined || v === null || v === "" ? "—" : cur ? money(v, cur) : num(Number(v).toFixed(2)));
+function render(data) {
+  const s = unwrap(data, ["subscription", "onetime"]) || {};
+  const ext = (x) => (x && typeof x === "object" ? x.ecommerce : x);
+  const productId = ext(s.external_product_id) || s.shopify_product_id;
+  const variantId = ext(s.external_variant_id) || s.shopify_variant_id;
+  const freq = s.order_interval_frequency && s.order_interval_unit ? `Every ${s.order_interval_frequency} ${s.order_interval_unit}${Number(s.order_interval_frequency) === 1 ? "" : "s"}` : "—";
+  const charge = s.charge_interval_frequency && s.order_interval_unit ? `charged every ${s.charge_interval_frequency} ${s.order_interval_unit}${Number(s.charge_interval_frequency) === 1 ? "" : "s"}` : null;
+  const props = Array.isArray(s.properties) ? s.properties.filter((p) => p && p.name) : [];
+  mount(
+    head(data._store, s.product_title || `Subscription ${s.id || ""}`, [s.variant_title, s.sku ? `SKU ${s.sku}` : null].filter(Boolean).join(" · "),
+      h("div", { class: "row" }, s.id ? linkBtn("Recharge admin", rechargeAdmin(`subscriptions/${s.id}`, data._store), "btn-primary") : null)),
+    s.status && /cancel/i.test(s.status) ? banner(`Cancelled${s.cancelled_at ? ` ${fmtDate(s.cancelled_at)}` : ""}${s.cancellation_reason ? ` · ${s.cancellation_reason}` : ""}`, "danger") : null,
+    h("div", { class: "row", style: { marginBottom: "12px" } }, chip(s.status), s.is_prepaid ? chip("prepaid", "info") : null, s.is_skippable === false ? chip("not skippable", "") : null, s.is_swappable === false ? chip("not swappable", "") : null),
+    h("div", { class: "cols" },
+      h("div", { class: "card" }, h("h3", null, "Plan"), h("dl", { class: "kv small", style: { marginTop: "6px" } },
+        h("dt", null, "Quantity"), h("dd", null, num(s.quantity)),
+        h("dt", null, "Price"), h("dd", null, amount(s.price, s.presentment_currency)),
+        h("dt", null, "Frequency"), h("dd", null, freq, charge ? h("div", { class: "muted" }, charge) : null),
+        h("dt", null, "Next charge"), h("dd", null, s.next_charge_scheduled_at ? fmtDay(s.next_charge_scheduled_at) : "—"),
+        s.expire_after_specific_number_of_charges ? [h("dt", null, "Expires after"), h("dd", null, `${s.expire_after_specific_number_of_charges} charges`)] : null,
+        s.created_at ? [h("dt", null, "Started"), h("dd", null, fmtDay(s.created_at))] : null)),
+      h("div", { class: "card" }, h("h3", null, "Links"), h("dl", { class: "kv small", style: { marginTop: "6px" } },
+        h("dt", null, "Subscription"), h("dd", { class: "mono" }, s.id ?? "—"),
+        h("dt", null, "Customer"), h("dd", null, s.customer_id ? h("span", { class: "row" }, h("span", { class: "mono" }, s.customer_id), askBtn("Show", `Show me Recharge customer ${s.customer_id} in the ${data._store ? data._store.alias : ""} store.`, "btn-ghost")) : "—"),
+        h("dt", null, "Address"), h("dd", { class: "mono" }, s.address_id ?? "—"),
+        h("dt", null, "Shopify product"), h("dd", { class: "mono" }, productId ?? "—"),
+        h("dt", null, "Shopify variant"), h("dd", { class: "mono" }, variantId ?? "—"),
+        s.email ? [h("dt", null, "Email"), h("dd", null, s.email)] : null))),
+    props.length ? h("div", { class: "card", style: { marginTop: "12px" } }, h("h3", null, "Line item properties"), h("dl", { class: "kv small", style: { marginTop: "6px" } }, props.map((p) => [h("dt", null, p.name), h("dd", null, String(p.value ?? ""))]))) : null,
+  );
+}
+</script>

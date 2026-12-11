@@ -1,0 +1,60 @@
+<!-- title: Recharge charge -->
+<style>
+.cols { display: grid; grid-template-columns: 1fr; gap: 12px; } @media (min-width: 620px) { .cols { grid-template-columns: 1fr 1fr 1fr; } }
+.totals { display: grid; grid-template-columns: 1fr auto; gap: 4px 16px; font-size: 13px; } .totals .grand { font-weight: 700; font-size: 15px; border-top: 1px solid var(--t-border); padding-top: 6px; }
+.section { margin-top: 14px; } .section h2 { margin-bottom: 8px; } .item { display: flex; align-items: center; gap: 10px; }
+address { font-style: normal; font-size: 13px; white-space: pre-line; }
+</style>
+<div id="root"></div>
+<script>
+const amount = (v, cur) => (v === undefined || v === null || v === "" ? "—" : cur ? money(v, cur) : num(Number(v).toFixed(2)));
+function addressBlock(a) {
+  if (!a || typeof a !== "object") return h("p", { class: "faint small" }, "—");
+  const lines = [[a.first_name, a.last_name].filter(Boolean).join(" "), a.company, a.address1, a.address2, [a.city, a.province, a.zip].filter(Boolean).join(" "), a.country || a.country_code, a.phone].filter(Boolean);
+  return h("address", null, lines.join("\n"));
+}
+function render(data) {
+  const c = unwrap(data, ["charge", "order"]) || {};
+  const isOrder = !!data.order || (!data.charge && c.charge);
+  const cur = c.currency;
+  const ext = (x) => (x && typeof x === "object" ? x.ecommerce : x);
+  const items = Array.isArray(c.line_items) ? c.line_items : [];
+  const customer = c.customer && typeof c.customer === "object" ? c.customer : { email: c.email, first_name: c.first_name, last_name: c.last_name, id: c.customer_id };
+  const shipping = Array.isArray(c.shipping_lines) ? c.shipping_lines.reduce((s, l) => s + (Number(l.price) || 0), 0) : c.total_shipping;
+  const discounts = Array.isArray(c.discounts) ? c.discounts : [];
+  const totals = h("div", { class: "totals" },
+    h("span", { class: "muted" }, "Subtotal"), h("span", { style: { textAlign: "right" } }, amount(c.subtotal_price, cur)),
+    Number(c.total_discounts) ? [h("span", { class: "muted" }, `Discounts${discounts.length ? ` (${discounts.map((d) => d.code).filter(Boolean).join(", ")})` : ""}`), h("span", { style: { textAlign: "right" } }, `−${amount(c.total_discounts, cur)}`)] : null,
+    shipping !== undefined ? [h("span", { class: "muted" }, `Shipping${Array.isArray(c.shipping_lines) && c.shipping_lines.length ? ` · ${c.shipping_lines.map((l) => l.title).filter(Boolean).join(", ")}` : ""}`), h("span", { style: { textAlign: "right" } }, amount(shipping, cur))] : null,
+    c.total_tax !== undefined ? [h("span", { class: "muted" }, "Tax"), h("span", { style: { textAlign: "right" } }, amount(c.total_tax, cur))] : null,
+    h("span", { class: "grand" }, "Total"), h("span", { class: "grand", style: { textAlign: "right" } }, amount(c.total_price, cur)),
+    Number(c.total_refunds) ? [h("span", { class: "muted" }, "Refunded"), h("span", { style: { textAlign: "right", color: "var(--t-danger)" } }, amount(c.total_refunds, cur))] : null);
+  const shopifyOrder = ext(c.external_order_id) || c.shopify_order_id;
+  mount(
+    head(data._store, `${isOrder ? "Order" : "Charge"} ${c.id ?? ""}`, c.processed_at ? `Processed ${fmtDate(c.processed_at)}` : c.scheduled_at ? `Scheduled for ${fmtDay(c.scheduled_at)}` : "",
+      h("div", { class: "row" }, c.id ? linkBtn("Recharge admin", rechargeAdmin(`${isOrder ? "orders" : "charges"}/${c.id}`, data._store), "btn-primary") : null)),
+    c.error ? banner(`${c.error_type ? `${c.error_type}: ` : ""}${c.error}${c.retry_date ? ` · retry ${fmtDay(c.retry_date)}` : ""}`, "danger") : null,
+    h("div", { class: "row", style: { marginBottom: "12px" } }, chip(c.status), chip(c.type, "info"), c.has_uncommitted_changes ? chip("uncommitted changes", "warning") : null, shopifyOrder ? h("span", { class: "small muted" }, `Shopify order ${ext(c.external_order_number) || shopifyOrder}`) : null, (c.tags ? String(c.tags).split(",") : []).filter(Boolean).map((t) => h("span", { class: "tag" }, t.trim()))),
+    h("div", { class: "cols" },
+      h("div", { class: "card" }, h("h3", null, "Customer"), h("div", { class: "small", style: { marginTop: "6px" } },
+        h("div", null, h("b", null, [customer.first_name, customer.last_name].filter(Boolean).join(" ") || "—")), h("div", { class: "muted" }, customer.email || "—"),
+        customer.id ? h("div", { class: "row", style: { marginTop: "4px" } }, h("span", { class: "mono faint" }, customer.id), askBtn("Show customer", `Show me Recharge customer ${customer.id} in the ${data._store ? data._store.alias : ""} store.`, "btn-ghost")) : null),
+        c.note ? h("p", { class: "small", style: { marginTop: "8px" } }, h("span", { class: "muted" }, "Note: "), c.note) : null),
+      h("div", { class: "card" }, h("h3", null, "Ships to"), h("div", { style: { marginTop: "6px" } }, addressBlock(c.shipping_address))),
+      h("div", { class: "card" }, h("h3", null, "Payment"), h("div", { style: { marginTop: "6px" } }, totals), c.payment_processor ? h("p", { class: "faint small", style: { marginTop: "6px" } }, `via ${c.payment_processor}`) : null)),
+    h("div", { class: "section" }, h("h2", null, `Items (${items.length})`),
+      items.length ? h("div", { class: "tablewrap" }, h("table", null,
+        h("thead", null, h("tr", null, h("th", null, "Item"), h("th", null, "SKU"), h("th", { class: "num" }, "Qty"), h("th", { class: "num" }, "Unit"), h("th", { class: "num" }, "Total"), h("th", null, "Source"))),
+        h("tbody", null, items.map((li) => {
+          const image = li.images && (li.images.small || li.images.medium || li.images.original);
+          const unit = li.unit_price ?? li.price;
+          const total = li.total_price ?? (unit !== undefined && li.quantity !== undefined ? Number(unit) * Number(li.quantity) : undefined);
+          const src = li.purchase_item_id ? `${li.purchase_item_type || "subscription"} ${li.purchase_item_id}` : li.subscription_id ? `subscription ${li.subscription_id}` : "";
+          return h("tr", null,
+            h("td", null, h("div", { class: "item" }, image ? img(image, li.title, 80, "thumb-sm") : h("div", { class: "thumb-sm" }), h("div", null, h("div", null, li.title || "—"), li.variant_title ? h("div", { class: "muted small" }, li.variant_title) : null))),
+            h("td", { class: "mono" }, li.sku || "—"), h("td", { class: "num" }, num(li.quantity)), h("td", { class: "num" }, amount(unit, cur)), h("td", { class: "num" }, amount(total, cur)),
+            h("td", { class: "small muted" }, src));
+        })))) : h("p", { class: "faint small" }, "No line items.")),
+  );
+}
+</script>

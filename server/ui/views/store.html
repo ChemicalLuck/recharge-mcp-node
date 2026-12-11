@@ -1,0 +1,21 @@
+<!-- title: Recharge store -->
+<div id="root"></div>
+<script>
+function render(data) {
+  const s = unwrap(data, ["store", "shop"]) || {};
+  const domain = s.external_platform_domain || s.platform_domain || s.domain || s.my_shopify_domain || s.shopify_domain;
+  const rows = [
+    ["Name", s.name], ["Shopify domain", domain], ["Storefront", s.storefront_domain], ["Email", s.email], ["Phone", s.phone],
+    ["Currency", s.currency], ["Timezone", s.iana_timezone || (s.timezone && typeof s.timezone === "object" ? s.timezone.iana_name || s.timezone.iana || s.timezone.name : s.timezone)], ["Platform", [s.external_platform || s.platform, s.checkout_platform ? `checkout: ${s.checkout_platform}` : null].filter(Boolean).join(" · ")],
+    ["Identifier", s.identifier], ["Store ID", s.id], ["Default API version", s.default_api_version], ["Created", s.created_at ? fmtDay(s.created_at) : undefined],
+    ["Presentment currencies", Array.isArray(s.enabled_presentment_currencies) ? s.enabled_presentment_currencies.join(", ") : undefined],
+    ["Customer portal", s.customer_portal_base_url],
+  ].filter(([, v]) => v !== undefined && v !== null && v !== "");
+  mount(
+    head(data._store, s.name || "Recharge store", domain, h("div", { class: "row" }, s.test_mode ? chip("test mode", "warning") : null, s.subscriptions_enabled === false ? chip("subscriptions disabled", "danger") : null,
+      linkBtn("Recharge admin", s.merchant_portal_base_url || rechargeAdmin("", data._store), "btn-primary"))),
+    data.switchedTo ? banner(`Switched: calls without a store now go to ${data.switchedTo}.`) : null,
+    h("div", { class: "card" }, h("dl", { class: "kv" }, rows.map(([k, v]) => [h("dt", null, k), h("dd", { class: /ID|domain|Identifier|portal|Storefront/.test(k) ? "mono" : "" }, String(v))]))),
+  );
+}
+</script>

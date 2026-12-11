@@ -1,0 +1,30 @@
+<!-- title: Recharge records -->
+<div id="root"></div>
+<script>
+const PREFERRED = ["id", "title", "product_title", "name", "code", "email", "status", "type", "quantity", "price", "value", "amount", "total_price", "next_charge_scheduled_at", "scheduled_at", "created_at", "updated_at"];
+const isScalar = (v) => v === null || ["string", "number", "boolean"].includes(typeof v);
+function cell(k, v) {
+  if (v === null || v === undefined || v === "") return h("td", { class: "faint" }, "—");
+  if (typeof v === "boolean") return h("td", null, v ? "✓" : "✗");
+  if (/status|state|type$/.test(k) && typeof v === "string") return h("td", null, chip(v));
+  if (/_at$|date/.test(k) && typeof v === "string" && /^\d{4}-\d{2}-\d{2}/.test(v)) return h("td", { class: "small" }, v.length > 10 ? fmtDate(v) : fmtDay(v));
+  if (/price|amount|total|value/.test(k) && !Number.isNaN(Number(v))) return h("td", { class: "num" }, num(Number(v).toFixed(2)));
+  if (typeof v === "object") return h("td", { class: "mono small", title: JSON.stringify(v) }, v.ecommerce ?? (Array.isArray(v) ? `${v.length} items` : "{…}"));
+  return h("td", { class: k === "id" || /_id$/.test(k) ? "mono" : "" }, String(v));
+}
+function render(data) {
+  const { key, items } = firstList(data);
+  const keys = new Set(); items.slice(0, 50).forEach((r) => r && typeof r === "object" && Object.keys(r).forEach((k) => keys.add(k)));
+  const columns = [...PREFERRED.filter((k) => keys.has(k)), ...[...keys].filter((k) => !PREFERRED.includes(k) && items.some((r) => isScalar(r[k]) && r[k] !== null && r[k] !== ""))].slice(0, 8);
+  const label = key ? key.replace(/_/g, " ") : "records";
+  mount(
+    head(data._store, label.charAt(0).toUpperCase() + label.slice(1), `${items.length}${data.next_cursor || data.next_page || data.next_page_info ? "+" : ""} ${label}${lastArgs.query && Object.keys(lastArgs.query).length ? ` · ${Object.entries(lastArgs.query).map(([k, v]) => `${k}=${v}`).join(", ")}` : ""}`),
+    items.length && columns.length
+      ? h("div", { class: "tablewrap" }, h("table", null,
+          h("thead", null, h("tr", null, columns.map((k) => h("th", { class: /price|amount|total|value|quantity/.test(k) ? "num" : "" }, k.replace(/_/g, " "))))),
+          h("tbody", null, items.slice(0, 250).map((r) => h("tr", null, columns.map((k) => cell(k, r ? r[k] : undefined)))))))
+      : empty(`No ${label} matched.`),
+    data.page_note && (data.next_cursor || data.next_page) ? h("p", { class: "faint small", style: { marginTop: "8px" } }, "More results exist; ask to load the next page.") : null,
+  );
+}
+</script>
