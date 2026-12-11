@@ -3,3 +3,8 @@ scripts/
 stores.example.json
 .git/
 .gitignore
+# Hosted (Vercel) entry: not part of the desktop bundle.
+api/
+vercel.json
+.vercelignore
+public/

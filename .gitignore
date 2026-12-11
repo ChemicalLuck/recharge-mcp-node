@@ -2,3 +2,4 @@ node_modules
 *.mcpb
 # Real API tokens — never commit
 stores.json
+public/

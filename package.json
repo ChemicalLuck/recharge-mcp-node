@@ -8,10 +8,11 @@
   "main": "server/index.js",
   "scripts": {
     "start": "node server/index.js",
-    "test": "node scripts/views-check.js && node scripts/bulk-check.js && node scripts/smoke.js",
+    "test": "node scripts/views-check.js && node scripts/bulk-check.js && node scripts/http-check.js && node scripts/smoke.js",
     "build": "node scripts/bump.js && mcpb pack . recharge-mcp-node.mcpb",
     "bump": "node scripts/bump.js",
-    "build:same-version": "mcpb pack . recharge-mcp-node.mcpb"
+    "build:same-version": "mcpb pack . recharge-mcp-node.mcpb",
+    "vercel-build": "mkdir -p public && echo 'Recharge MCP server. Endpoint: /mcp' > public/index.txt"
   },
   "dependencies": {
     "@cfworker/json-schema": "^4.1.1",

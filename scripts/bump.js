@@ -19,7 +19,7 @@ const manifest = JSON.parse(readFileSync(manifestPath, "utf8"));
 manifest.version = next;
 writeFileSync(manifestPath, `${JSON.stringify(manifest, null, 2)}\n`);
 
-for (const rel of ["server/index.js", "server/client.js", "server/ui/boot.js"]) {
+for (const rel of ["server/app.js", "server/client.js", "server/ui/boot.js"]) {
   const file = join(root, rel);
   let text;
   try {
