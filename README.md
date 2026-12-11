@@ -18,6 +18,24 @@ Built on [`@chemicalluck/recharge-api-node`](https://www.npmjs.com/package/@chem
 
 If the bundle was built without `stores.json`, Claude Desktop shows a short form on install: a name and a Recharge API token for each store, up to four. Fill in only the stores you have.
 
+### Hosted on Vercel: one URL for everyone
+
+The same tools can run as a remote MCP server on Vercel, so nobody installs anything and it also works in Claude on the web and mobile.
+
+1. Import this repository as a Vercel project (no build step; `api/mcp.js` is the function).
+2. Add environment variables (Project → Settings → Environment Variables):
+   - `MCP_API_TOKEN`: a long random secret (e.g. `openssl rand -hex 32`). Comma-separate several to give people their own token or to rotate without downtime. **With no token set, the server refuses every request.**
+   - Per store: `RECHARGE_STORE_<ALIAS>_TOKEN` (Sensitive), plus optional `RECHARGE_STORE_<ALIAS>_NAME` and `RECHARGE_STORE_<ALIAS>_DOMAIN` (the matching Shopify domain, for display and resolving by domain). `RECHARGE_DEFAULT_STORE` if one store is the everyday one.
+3. Deploy. Under **Settings → Deployment Protection**, limit Vercel Authentication to preview deployments, otherwise Claude cannot reach production. The API token still guards it.
+4. In Claude, add a custom connector with `https://<project>.vercel.app/mcp?key=<token>` (or the plain URL with an `Authorization: Bearer <token>` header where the client supports headers). Leave the OAuth fields blank. Without the token Claude reports that it could not reach the server.
+
+Things that differ from the desktop bundle:
+
+- **Anyone with a valid token has the Recharge API tokens' full access to every configured store.** Treat the token, and any URL containing it, like an API token.
+- The server is stateless: `switch-store` cannot change the default store between calls, so Claude is told to pass `store` on each call. `RECHARGE_DEFAULT_STORE` still applies.
+- Credentials come from environment variables only. `.vercelignore` keeps a local `stores.json` out of CLI deploys.
+- The function is allowed 300 seconds (`vercel.json`); `async_batch_run` waits up to 180 seconds for Recharge.
+
 ### Manual / development
 
 ```bash
@@ -50,9 +68,10 @@ Stores are merged from these sources in order; a later source overrides an earli
 | `~/.config/recharge-mcp-node/stores.json` | Same format, per user. |
 | `RECHARGE_STORES_FILE` | Path to a file in the same format. |
 | `RECHARGE_STORES` | The same JSON inline, **or** the compact form `alias=token` separated by commas, semicolons or newlines. |
-| `RECHARGE_STORE_<N>_NAME` / `RECHARGE_STORE_<N>_TOKEN` | The settings-screen slots. A non-numeric `<N>` (e.g. `UK`) is used as the alias. |
+| `RECHARGE_STORE_<N>_NAME` / `RECHARGE_STORE_<N>_TOKEN` / `RECHARGE_STORE_<N>_DOMAIN` | The settings-screen slots. A non-numeric `<N>` (e.g. `UK`) is used as the alias. |
 | `RECHARGE_ACCESS_TOKEN` | Single-store fallback (alias `default`), as in version 1.0. |
 | `RECHARGE_DEFAULT_STORE` | Alias used when a call omits `store`; overrides a `default` in a stores file. |
+| `MCP_API_TOKEN` | Hosted (Vercel) only: comma-separated API tokens accepted by `/mcp`. Required there; unset means every request is refused. |
 
 ## Working with several stores
 
@@ -105,7 +124,7 @@ Widgets live in `server/ui/views/*.html` as plain HTML, CSS and JavaScript; the 
 npm test
 ```
 
-Compiles every widget view, unit-tests the bulk engine (concurrency, retries, page walking, async batch flow) with fake clients, checks the store registry and the single-page pagination wrapper, then boots the server over stdio with fake stores and checks tool registration, MCP Apps resources, store resolution and error attribution. Set `SMOKE_NETWORK=0` to skip the one call that reaches Recharge.
+Compiles every widget view, unit-tests the bulk engine (concurrency, retries, page walking, async batch flow) with fake clients, checks the store registry and the single-page pagination wrapper, checks the hosted HTTP entry (API-token auth, tools over HTTP, no state shared between requests), then boots the server over stdio with fake stores and checks tool registration, MCP Apps resources, store resolution and error attribution. Set `SMOKE_NETWORK=0` to skip the one call that reaches Recharge.
 
 ## Building
 
